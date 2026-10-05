@@ -1,7 +1,6 @@
-
 # 🎬 WatchTogether
 
-> Real-time synchronized video watching platform. Upload a video, create a room, share the link, and watch together — perfectly in sync.
+> Real-time synchronized video watching platform. Upload a local video or paste a YouTube link, create a room, share the link, and watch together — perfectly in sync.
 
 ---
 
@@ -14,7 +13,7 @@
 | Backend | Node.js + Express |
 | Database | MongoDB + Mongoose |
 | Real-time | Socket.IO |
-| Video | Cloudinary |
+| Video Storage | Cloudinary |
 | Upload | Multer |
 
 ---
@@ -72,7 +71,8 @@ Open **http://localhost:5173**
 |---|---------|-------------|
 | 🏠 | **Room Management** | Create or join rooms with unique 8-char IDs |
 | 👤 | **Lobby Screen** | Set your nickname before joining |
-| 📤 | **Video Upload** | Host uploads video — auto-synced to Cloudinary |
+| 📤 | **Video Upload** | Host uploads a local file — auto-uploaded to Cloudinary |
+| 📺 | **YouTube URL** | Host pastes any YouTube link — plays in sync for everyone |
 | ▶️ | **Playback Sync** | Real-time play, pause, and seek across all clients |
 | ⏱️ | **Drift Correction** | Auto-seek if any viewer falls >2s behind |
 | 💬 | **Live Chat** | Room-scoped chat with user avatars |
@@ -94,7 +94,8 @@ Open **http://localhost:5173**
 | `user-left` | Server → Room | `{ socketId, nickname, users }` |
 | `host-changed` | Server → Room | `{ newHostSocketId, nickname }` |
 | `video-uploaded` | Host → Server | `{ roomId, videoUrl, videoTitle }` |
-| `video-ready` | Server → Room | `{ videoUrl, videoTitle }` |
+| `youtube-set` | Host → Server | `{ roomId, videoUrl, videoTitle }` |
+| `video-ready` | Server → Room | `{ videoUrl, videoTitle, videoType }` |
 | `play-video` | Host → Server | `{ roomId, currentTime }` |
 | `pause-video` | Host → Server | `{ roomId, currentTime }` |
 | `seek-video` | Host → Server | `{ roomId, currentTime }` |
@@ -111,8 +112,20 @@ Open **http://localhost:5173**
 |--------|----------|-------------|
 | `POST` | `/api/rooms/create` | Create a new room |
 | `GET` | `/api/rooms/:roomId` | Get room details |
-| `POST` | `/api/rooms/:roomId/upload` | Upload video (multipart) |
+| `POST` | `/api/rooms/:roomId/upload` | Upload video file (multipart) |
+| `POST` | `/api/rooms/:roomId/set-youtube` | Set a YouTube video URL |
 | `DELETE` | `/api/rooms/:roomId` | Close a room |
+
+---
+
+## Supported YouTube URL Formats
+
+```
+https://www.youtube.com/watch?v=VIDEO_ID
+https://youtu.be/VIDEO_ID
+https://www.youtube.com/shorts/VIDEO_ID
+https://www.youtube.com/embed/VIDEO_ID
+```
 
 ---
 
@@ -123,22 +136,72 @@ Open **http://localhost:5173**
 1. Create a new Web Service
 2. Connect your repo, set root to `backend/`
 3. Build command: `npm install` — Start command: `npm start`
-4. Add environment variables in the Render dashboard
+4. Add all environment variables in the Render dashboard
 
 ### ▲ Frontend → Vercel
 
-1. Import repo, set root to `frontend/`
+1. Import repo, set root directory to `frontend/`
 2. Build: `npm run build` — Output: `dist`
-3. Set `VITE_API_URL` and `VITE_SOCKET_URL` to your Render URL
+3. Set `VITE_API_URL` and `VITE_SOCKET_URL` to your Render backend URL
+4. Make sure `vercel.json` is inside the `frontend/` folder for SPA routing:
+
+```json
+{
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
+```
 
 ### 🍃 MongoDB → Atlas
 
 1. Create a free cluster at [mongodb.com/atlas](https://mongodb.com/atlas)
 2. Whitelist `0.0.0.0/0` for IP access
-3. Copy connection string to `MONGO_URI`
+3. Copy connection string into `MONGO_URI`
 
 ### ☁️ Cloudinary
 
 1. Sign up at [cloudinary.com](https://cloudinary.com)
 2. Copy your Cloud Name, API Key, and API Secret
 3. Paste into backend environment variables
+
+---
+
+## Project Structure
+
+```
+watchtogether/
+│
+├── backend/
+│   └── src/
+│       ├── config/          → db.js, cloudinary.js
+│       ├── controllers/     → roomController.js
+│       ├── middleware/      → upload.js, errorHandler.js
+│       ├── models/          → Room.js
+│       ├── routes/          → roomRoutes.js
+│       ├── services/        → cloudinaryService.js
+│       ├── sockets/         → roomSocket.js
+│       ├── utils/           → youtube.js
+│       ├── app.js
+│       └── server.js
+│
+└── frontend/
+    └── src/
+        ├── api/             → roomApi.js
+        ├── components/
+        │   ├── chat/        → ChatSidebar.jsx
+        │   ├── common/      → Modal.jsx, Spinner.jsx
+        │   ├── layout/      → Navbar.jsx
+        │   ├── player/      → VideoPlayer.jsx, YouTubePlayer.jsx
+        │   └── room/        → UploadPanel.jsx, UserList.jsx
+        ├── hooks/           → useSocket.js
+        ├── pages/           → LandingPage.jsx, RoomPage.jsx
+        ├── store/           → roomStore.js
+        └── utils/           → format.js
+```
+
+---
+
+## License
+
+MIT
